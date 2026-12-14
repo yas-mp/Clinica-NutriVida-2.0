@@ -13,4 +13,6 @@ public interface ContactoRepository extends JpaRepository<Contacto, Long> {
     List<Contacto> findByLeidoFalseOrderByFechaEnvioDesc();
 
     List<Contacto> findByEstadoIgnoreCaseOrderByFechaEnvioDesc(String estado);
+
+    List<Contacto> findByCorreoIgnoreCaseOrderByFechaEnvioDesc(String correo);
 }

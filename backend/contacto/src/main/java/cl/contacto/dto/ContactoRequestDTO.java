@@ -57,4 +57,10 @@ public class ContactoRequestDTO {
         example = "Hola, quisiera saber si atienden pacientes con planes vegetarianos.",
         requiredMode = Schema.RequiredMode.REQUIRED)
     private String mensaje;
+
+    @Size(max = 30, message = "El rol del emisor no puede superar los 30 caracteres")
+    @Schema(
+        description = "Rol de quien envía el mensaje (opcional). Si no se indica se usa USUARIO",
+        example = "PACIENTE")
+    private String emisorRol;
 }

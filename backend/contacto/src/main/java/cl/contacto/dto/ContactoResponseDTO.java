@@ -1,6 +1,8 @@
 package cl.contacto.dto;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -67,4 +69,8 @@ public class ContactoResponseDTO {
         description = "Fecha y hora en que el mensaje fue respondido",
         example = "2026-11-16T12:00:00")
     private LocalDateTime fechaRespuesta;
+
+    @Schema(
+        description = "Historial completo de la conversación, ordenado del mensaje más antiguo al más reciente")
+    private List<MensajeHiloResponseDTO> hilo = new ArrayList<>();
 }

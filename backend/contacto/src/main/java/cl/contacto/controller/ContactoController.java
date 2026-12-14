@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import cl.contacto.dto.ContactoRequestDTO;
 import cl.contacto.dto.ContactoRespuestaRequestDTO;
 import cl.contacto.dto.ContactoResponseDTO;
+import cl.contacto.dto.MensajeHiloRequestDTO;
 import cl.contacto.service.ContactoService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -145,6 +146,38 @@ public class ContactoController {
     public ResponseEntity<List<ContactoResponseDTO>> listarNoLeidos() {
         logger.debug("GET /api/contactos/no-leidos");
         return ResponseEntity.ok(contactoService.listarNoLeidos());
+    }
+
+    @Operation(
+        summary = "Listar conversaciones de contacto de un usuario",
+        description = "Retorna todos los tickets de contacto asociados al correo indicado, ordenados "
+            + "desde el más reciente al más antiguo e incluyendo el hilo completo de mensajes"
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Conversaciones del usuario retornadas correctamente",
+            content = @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ContactoResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "El correo es obligatorio o tiene un formato inválido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+        )
+    })
+    @GetMapping("/usuario")
+    public ResponseEntity<List<ContactoResponseDTO>> listarPorCorreo(
+        @Parameter(
+            description = "Correo electrónico del usuario autenticado",
+            example = "carlos.munoz@correo.cl",
+            required = true
+        )
+        @RequestParam String correo) {
+        logger.debug("GET /api/contactos/usuario?correo={}", correo);
+        return ResponseEntity.ok(contactoService.listarPorCorreo(correo));
     }
 
     @Operation(
@@ -287,6 +320,46 @@ public class ContactoController {
         @Valid @RequestBody ContactoRespuestaRequestDTO dto) {
         logger.debug("PATCH /api/contactos/{}/respuesta - Registrando respuesta", id);
         return ResponseEntity.ok(contactoService.responderMensaje(id, dto));
+    }
+
+    @Operation(
+        summary = "Agregar una réplica al hilo de un mensaje de contacto",
+        description = "Registra un nuevo mensaje en el hilo de conversación. Si el emisor es el "
+            + "ADMINISTRADOR actualiza la respuesta, marca el ticket como Respondido y leído. "
+            + "Si el emisor es PACIENTE o NUTRICIONISTA el ticket vuelve a estado Pendiente y no leído"
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Réplica agregada correctamente al hilo",
+            content = @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ContactoResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Datos de la réplica inválidos",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Mensaje de contacto no encontrado",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+        )
+    })
+    @PostMapping("/{id}/hilo")
+    public ResponseEntity<ContactoResponseDTO> agregarMensajeHilo(
+        @Parameter(
+            description = "ID del mensaje de contacto al que se agregará la réplica",
+            example = "1",
+            required = true
+        )
+        @PathVariable Long id,
+        @Valid @RequestBody MensajeHiloRequestDTO dto) {
+        logger.debug("POST /api/contactos/{}/hilo - Registrando réplica de {}", id, dto.getEmisorRol());
+        ContactoResponseDTO actualizado = contactoService.agregarMensajeHilo(id, dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(actualizado);
     }
 
     @Operation(
