@@ -10,6 +10,7 @@ import {
   obtenerUsuarioIdSesion,
 } from '../services/pagoService';
 import type { Pago } from '../services/pagoService';
+import BandejaContactoUsuario from '../components/organismos/BandejaContactoUsuario';
 
 function formatearFecha(fecha: string | null): string {
   if (!fecha) return '—';
@@ -402,6 +403,10 @@ const Usuario: React.FC = () => {
               </table>
             </div>
           )}
+
+          <div className="mt-5">
+            <BandejaContactoUsuario />
+          </div>
         </div>
       </section>
     </main>

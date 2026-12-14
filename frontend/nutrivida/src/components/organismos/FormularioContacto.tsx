@@ -3,6 +3,8 @@ import CampoFormulario from "../moleculas/CampoFormulario";
 import CampoCorreo from "../moleculas/CampoCorreo";
 import Boton from "../atomos/Boton";
 import { enviarMensajeContacto, obtenerMensajeError } from "../../services/contactoService";
+import type { ContactoRequest } from "../../services/contactoService";
+import { obtenerSesionContacto } from "../../utils/sesionUsuario";
 
 type ErroresFormulario = {
     nombre?: string;
@@ -13,8 +15,9 @@ type ErroresFormulario = {
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function FormularioContacto(){
-    const [nombre, setNombre] = useState("")
-    const [correo, setCorreo] = useState("")
+    const [sesion] = useState(() => obtenerSesionContacto())
+    const [nombre, setNombre] = useState(sesion?.nombre ?? "")
+    const [correo, setCorreo] = useState(sesion?.correo ?? "")
     const [mensaje, setMensaje] = useState("")
     const [errores, setErrores] = useState<ErroresFormulario>({})
     const [enviando, setEnviando] = useState(false)
@@ -66,16 +69,23 @@ function FormularioContacto(){
         setEnviando(true)
 
         try {
-            await enviarMensajeContacto({
+            const datos: ContactoRequest = {
                 nombre: nombre.trim(),
                 correo: correo.trim().toLowerCase(),
                 mensaje: mensaje.trim(),
-            })
+            }
+
+            if(sesion){
+                datos.emisorRol = sesion.rol
+            }
+
+            await enviarMensajeContacto(datos)
 
             setEnvioExitoso("¡Mensaje enviado correctamente! Nos pondremos en contacto a la brevedad.")
-            setNombre("")
-            setCorreo("")
+            setNombre(sesion?.nombre ?? "")
+            setCorreo(sesion?.correo ?? "")
             setMensaje("")
+            window.dispatchEvent(new Event("nutrivida:contacto-enviado"))
         } catch (error) {
             setErrorEnvio(obtenerMensajeError(error))
         } finally {
@@ -85,6 +95,15 @@ function FormularioContacto(){
 
     return(
         <form className="row g-3" onSubmit={manejarEnvioFormulario} noValidate>
+            {sesion && (
+                <div className="col-12">
+                    <div className="alert alert-light border small mb-0">
+                        Sesión activa como <strong>{sesion.nombre}</strong> ({sesion.correo}).
+                        Tu consulta quedará asociada a este correo en "Mis Consultas y Respuestas".
+                    </div>
+                </div>
+            )}
+
             {envioExitoso && (
                 <div className="col-12">
                     <div className="alert alert-success mb-0" role="status">

@@ -5,6 +5,7 @@ import type { UsuarioRegistrado } from './RegistroUsuario';
 import { obtenerReservas, cambiarEstadoReserva } from '../services/reservaService';
 import { obtenerUsuarios } from '../services/usuarioService';
 import { crearFicha } from '../services/fichaService';
+import BandejaContactoUsuario from '../components/organismos/BandejaContactoUsuario';
 
 const Nutricionista: React.FC = () => {
   const navigate = useNavigate();
@@ -339,6 +340,10 @@ const Nutricionista: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+
+          <div className="mb-5">
+            <BandejaContactoUsuario />
           </div>
 
           <h4 className="fw-bold mb-3" style={{ color: '#2a492a' }}>

@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import Boton from "../atomos/Boton";
-import type { ContactoMensaje } from "../../services/contactoService";
+import type { ContactoMensaje, MensajeHilo } from "../../services/contactoService";
 
 interface TablaContactosAdminProps {
   listaContactos: ContactoMensaje[];
@@ -38,12 +38,59 @@ function claseEstado(estado: string): string {
   }
 }
 
+function etiquetaRol(rol: string): string {
+  switch (rol.toUpperCase()) {
+    case "ADMINISTRADOR":
+      return "Administrador";
+    case "PACIENTE":
+      return "Paciente";
+    case "NUTRICIONISTA":
+      return "Nutricionista";
+    default:
+      return "Usuario";
+  }
+}
+
+function construirHilo(contacto: ContactoMensaje): MensajeHilo[] {
+  const hilo = Array.isArray(contacto.hilo) ? [...contacto.hilo] : [];
+
+  if (hilo.length === 0) {
+    hilo.push({
+      id: -contacto.id,
+      contactoId: contacto.id,
+      emisorRol: "USUARIO",
+      emisorNombre: contacto.nombre,
+      contenido: contacto.mensaje,
+      leido: contacto.leido,
+      fechaEnvio: contacto.fechaEnvio,
+    });
+
+    if (contacto.respuesta) {
+      hilo.push({
+        id: -contacto.id - 1,
+        contactoId: contacto.id,
+        emisorRol: "ADMINISTRADOR",
+        emisorNombre: "Administrador NutriVida",
+        contenido: contacto.respuesta,
+        leido: true,
+        fechaEnvio: contacto.fechaRespuesta ?? contacto.fechaEnvio,
+      });
+    }
+  }
+
+  return hilo.sort(
+    (a, b) => new Date(a.fechaEnvio).getTime() - new Date(b.fechaEnvio).getTime(),
+  );
+}
+
 export const TablaContactosAdmin: React.FC<TablaContactosAdminProps> = ({
   listaContactos,
   onMarcarLeido,
   onResponder,
   onEliminar,
 }) => {
+  const [hiloAbiertoId, setHiloAbiertoId] = useState<number | null>(null);
+
   return (
     <div className="table-responsive">
       <table className="table table-hover align-middle">
@@ -67,52 +114,119 @@ export const TablaContactosAdmin: React.FC<TablaContactosAdminProps> = ({
               </td>
             </tr>
           ) : (
-            listaContactos.map((contacto) => (
-              <tr key={contacto.id}>
-                <td className="text-nowrap">{formatearFecha(contacto.fechaEnvio)}</td>
-                <td>
-                  <strong>{contacto.nombre}</strong>
-                  {contacto.telefono && (
-                    <div className="small text-muted">{contacto.telefono}</div>
+            listaContactos.map((contacto) => {
+              const hilo = construirHilo(contacto);
+              const hiloAbierto = hiloAbiertoId === contacto.id;
+
+              return (
+                <React.Fragment key={contacto.id}>
+                  <tr>
+                    <td className="text-nowrap">{formatearFecha(contacto.fechaEnvio)}</td>
+                    <td>
+                      <strong>{contacto.nombre}</strong>
+                      {contacto.telefono && (
+                        <div className="small text-muted">{contacto.telefono}</div>
+                      )}
+                    </td>
+                    <td>{contacto.correo}</td>
+                    <td>{contacto.asunto || "Consulta general"}</td>
+                    <td style={{ minWidth: "220px" }}>
+                      <span className="d-inline-block text-truncate" style={{ maxWidth: "260px" }}>
+                        {contacto.mensaje}
+                      </span>
+                      {contacto.respuesta && (
+                        <div className="small text-success mt-1">
+                          <strong>Última respuesta:</strong>{" "}
+                          <span className="d-inline-block text-truncate" style={{ maxWidth: "240px" }}>
+                            {contacto.respuesta}
+                          </span>
+                        </div>
+                      )}
+                      <div className="small text-muted mt-1">
+                        {hilo.length} {hilo.length === 1 ? "mensaje en el hilo" : "mensajes en el hilo"}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={claseEstado(contacto.estado)}>
+                        {contacto.estado || "Pendiente"}
+                      </span>
+                    </td>
+                    <td>{contacto.leido ? "Sí" : "No"}</td>
+                    <td style={{ minWidth: "240px" }}>
+                      <div className="d-flex flex-wrap gap-1">
+                        <Boton
+                          label={contacto.leido ? "Marcar no leído" : "Marcar leído"}
+                          className="btn btn-outline-success btn-sm"
+                          onClick={() => onMarcarLeido(contacto.id, !contacto.leido)}
+                        />
+                        <Boton
+                          label={hiloAbierto ? "Ocultar hilo" : "Ver hilo"}
+                          className="btn btn-outline-primary btn-sm"
+                          onClick={() =>
+                            setHiloAbiertoId((actual) =>
+                              actual === contacto.id ? null : contacto.id,
+                            )
+                          }
+                        />
+                        <Boton
+                          label="Responder"
+                          className="btn btn-warning btn-sm"
+                          onClick={() => onResponder(contacto)}
+                        />
+                        <Boton
+                          label="Eliminar"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => onEliminar(contacto.id)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+
+                  {hiloAbierto && (
+                    <tr>
+                      <td colSpan={8} className="bg-light">
+                        <div className="p-2">
+                          <h6 className="fw-bold mb-2">
+                            Hilo completo de la conversación con {contacto.nombre}
+                          </h6>
+                          <div
+                            className="d-flex flex-column gap-2"
+                            style={{ maxHeight: "360px", overflowY: "auto" }}
+                          >
+                            {hilo.map((mensaje) => {
+                              const esAdmin =
+                                mensaje.emisorRol.toUpperCase() === "ADMINISTRADOR";
+
+                              return (
+                                <div
+                                  key={mensaje.id}
+                                  className={`p-2 rounded border ${esAdmin ? "bg-white border-success-subtle" : "bg-white border-secondary-subtle"}`}
+                                >
+                                  <div className="d-flex justify-content-between flex-wrap gap-2 small">
+                                    <span className="fw-bold">
+                                      {mensaje.emisorNombre} · {etiquetaRol(mensaje.emisorRol)}
+                                    </span>
+                                    <span className="text-muted">
+                                      {formatearFecha(mensaje.fechaEnvio)}
+                                    </span>
+                                  </div>
+                                  <div
+                                    className="mt-1"
+                                    style={{ whiteSpace: "pre-wrap" }}
+                                  >
+                                    {mensaje.contenido}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
                   )}
-                </td>
-                <td>{contacto.correo}</td>
-                <td>{contacto.asunto || "Consulta general"}</td>
-                <td style={{ minWidth: "220px" }}>
-                  <span className="d-inline-block text-truncate" style={{ maxWidth: "260px" }}>
-                    {contacto.mensaje}
-                  </span>
-                  {contacto.respuesta && (
-                    <div className="small text-success mt-1">
-                      <strong>Respuesta:</strong> {contacto.respuesta}
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <span className={claseEstado(contacto.estado)}>
-                    {contacto.estado || "Pendiente"}
-                  </span>
-                </td>
-                <td>{contacto.leido ? "Sí" : "No"}</td>
-                <td className="text-nowrap">
-                  <Boton
-                    label={contacto.leido ? "Marcar no leído" : "Marcar leído"}
-                    className="btn btn-outline-success btn-sm me-1 mb-1"
-                    onClick={() => onMarcarLeido(contacto.id, !contacto.leido)}
-                  />
-                  <Boton
-                    label="Responder"
-                    className="btn btn-warning btn-sm me-1 mb-1"
-                    onClick={() => onResponder(contacto)}
-                  />
-                  <Boton
-                    label="Eliminar"
-                    className="btn btn-danger btn-sm mb-1"
-                    onClick={() => onEliminar(contacto.id)}
-                  />
-                </td>
-              </tr>
-            ))
+                </React.Fragment>
+              );
+            })
           )}
         </tbody>
       </table>

@@ -6,7 +6,9 @@
  *   GET    /api/contactos/{id}
  *   GET    /api/contactos/estado/{estado}
  *   GET    /api/contactos/no-leidos
+ *   GET    /api/contactos/usuario?correo=
  *   POST   /api/contactos
+ *   POST   /api/contactos/{id}/hilo
  *   PATCH  /api/contactos/{id}/leido?leido=
  *   PATCH  /api/contactos/{id}/estado?estado=
  *   PATCH  /api/contactos/{id}/respuesta
@@ -27,6 +29,24 @@ export const CONTACTO_API_URL = API_BASE_URL;
 /** Estados de gestión soportados por el backend. */
 export type EstadoContacto = 'Pendiente' | 'Leído' | 'Respondido';
 
+/** Roles que pueden participar en el hilo de una conversación. */
+export type EmisorRol =
+  | 'USUARIO'
+  | 'PACIENTE'
+  | 'NUTRICIONISTA'
+  | 'ADMINISTRADOR';
+
+/** Espejo de MensajeHiloResponseDTO. */
+export interface MensajeHilo {
+  id: number;
+  contactoId: number;
+  emisorRol: string;
+  emisorNombre: string;
+  contenido: string;
+  leido: boolean;
+  fechaEnvio: string;
+}
+
 /** Espejo de ContactoResponseDTO. */
 export interface ContactoMensaje {
   id: number;
@@ -40,6 +60,7 @@ export interface ContactoMensaje {
   respuesta: string | null;
   fechaEnvio: string;
   fechaRespuesta: string | null;
+  hilo: MensajeHilo[];
 }
 
 /** Espejo de ContactoRequestDTO. */
@@ -49,6 +70,14 @@ export interface ContactoRequest {
   telefono?: string;
   asunto?: string;
   mensaje: string;
+  emisorRol?: EmisorRol | string;
+}
+
+/** Espejo de MensajeHiloRequestDTO. */
+export interface MensajeHiloRequest {
+  emisorRol: EmisorRol | string;
+  emisorNombre: string;
+  contenido: string;
 }
 
 /** Espejo de ErrorResponseDTO (GlobalExceptionHandler). */
@@ -155,6 +184,13 @@ export function listarMensajesNoLeidos(): Promise<ContactoMensaje[]> {
   return peticion<ContactoMensaje[]>('/api/contactos/no-leidos');
 }
 
+/** GET /api/contactos/usuario?correo=. */
+export function listarMensajesPorCorreo(correo: string): Promise<ContactoMensaje[]> {
+  return peticion<ContactoMensaje[]>(
+    `/api/contactos/usuario?correo=${encodeURIComponent(correo.trim())}`,
+  );
+}
+
 /** POST /api/contactos. */
 export function enviarMensajeContacto(dto: ContactoRequest): Promise<ContactoMensaje> {
   return peticion<ContactoMensaje>('/api/contactos', {
@@ -189,6 +225,17 @@ export function responderMensajeContacto(
   return peticion<ContactoMensaje>(`/api/contactos/${id}/respuesta`, {
     method: 'PATCH',
     body: JSON.stringify({ respuesta }),
+  });
+}
+
+/** POST /api/contactos/{id}/hilo. */
+export function agregarMensajeHilo(
+  id: number,
+  dto: MensajeHiloRequest,
+): Promise<ContactoMensaje> {
+  return peticion<ContactoMensaje>(`/api/contactos/${id}/hilo`, {
+    method: 'POST',
+    body: JSON.stringify(dto),
   });
 }
 

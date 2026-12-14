@@ -1,4 +1,5 @@
 import FormularioContacto from "../components/organismos/FormularioContacto";
+import BandejaContactoUsuario from "../components/organismos/BandejaContactoUsuario";
 
 function Contacto() {
   return (
@@ -14,6 +15,10 @@ function Contacto() {
         <div className="card-body">
           <FormularioContacto />
         </div>
+      </div>
+
+      <div className="mt-4">
+        <BandejaContactoUsuario />
       </div>
     </div>
   );
