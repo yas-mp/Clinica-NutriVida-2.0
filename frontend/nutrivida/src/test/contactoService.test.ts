@@ -2,11 +2,13 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   ApiError,
+  agregarMensajeHilo,
   cambiarEstadoMensaje,
   eliminarMensajeContacto,
   enviarMensajeContacto,
   listarMensajesContacto,
   listarMensajesNoLeidos,
+  listarMensajesPorCorreo,
   listarMensajesPorEstado,
   marcarMensajeLeido,
   obtenerMensajeContactoPorId,
@@ -84,6 +86,35 @@ test("listarMensajesNoLeidos consulta /api/contactos/no-leidos", async () => {
   expect(fetchMock.mock.calls[0][0]).toBe(
     "http://localhost:8085/api/contactos/no-leidos",
   );
+});
+
+test("listarMensajesPorCorreo consulta /api/contactos/usuario con el correo codificado", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(respuestaJson([MENSAJE]));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await listarMensajesPorCorreo("  carlos.munoz@correo.cl  ");
+
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    `http://localhost:8085/api/contactos/usuario?correo=${encodeURIComponent("carlos.munoz@correo.cl")}`,
+  );
+});
+
+test("agregarMensajeHilo hace POST en /api/contactos/{id}/hilo", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(respuestaJson(MENSAJE, 201));
+  vi.stubGlobal("fetch", fetchMock);
+
+  const dto = {
+    emisorRol: "PACIENTE",
+    emisorNombre: "Carlos Andrés Muñoz",
+    contenido: "Gracias, necesito confirmar el valor de la consulta online.",
+  };
+
+  await agregarMensajeHilo(9, dto);
+
+  const [url, opciones] = fetchMock.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("http://localhost:8085/api/contactos/9/hilo");
+  expect(opciones.method).toBe("POST");
+  expect(opciones.body).toBe(JSON.stringify(dto));
 });
 
 test("enviarMensajeContacto hace POST con el ContactoRequestDTO", async () => {

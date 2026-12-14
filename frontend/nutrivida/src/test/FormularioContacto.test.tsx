@@ -29,6 +29,7 @@ const MENSAJE_GUARDADO = {
   respuesta: null,
   fechaEnvio: "2026-11-16T10:30:00",
   fechaRespuesta: null,
+  hilo: [],
 };
 
 function completarFormulario() {

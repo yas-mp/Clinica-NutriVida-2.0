@@ -11,6 +11,7 @@ test("La tabla de administrador debe renderizar los datos y responder a las acci
     <TablaUsuariosAdmin
       listaUsuarios={usuarios}
       onCambiarRol={vi.fn()}
+      onCambiarEstadoUsuario={vi.fn()}
       onEliminarUsuario={mockEliminar}
       onModificarUsuario={vi.fn()}
     />
