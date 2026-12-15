@@ -1,15 +1,13 @@
 package com.clinica.servicios.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,62 +34,171 @@ class ServicioServiceTest {
     @InjectMocks
     private ServicioService servicioService;
 
+    private TipoServicio tipoBase;
+    private Servicio servicioBase;
+
+    @BeforeEach
+    void setUp() {
+        tipoBase = new TipoServicio();
+        tipoBase.setId(1L);
+        tipoBase.setNombreTipo("Evaluación");
+
+        servicioBase = new Servicio(
+                1L,
+                "NUT-01",
+                "Evaluación Nutricional Integral",
+                "45 min",
+                "Presencial",
+                "Dra. Camila Soto",
+                35000,
+                "Evaluación completa",
+                "img1.jpg",
+                tipoBase
+        );
+    }
+
     @Test
-    void listaYFiltraPorTextoYTipo() {
-        TipoServicio consulta = new TipoServicio(1L, "Consulta", "Consultas");
-        TipoServicio taller = new TipoServicio(4L, "Taller grupal", "Talleres");
+    void listarServicios_sinFiltros_debeRetornarTodos() {
+        when(servicioRepository.findAll(any(Sort.class))).thenReturn(List.of(servicioBase));
 
-        when(servicioRepository.findAll(any(Sort.class))).thenReturn(List.of(
-                new Servicio(1L, "CN001", "Primera Consulta Nutricional", "50 minutos", "Presencial",
-                        "Nutricionista", 35000, "Evaluación inicial", "primera-consulta.jpg", consulta),
-                new Servicio(16L, "TG001", "Taller de alimentación saludable", "90 minutos",
-                        "Presencial (grupo)", "Nutricionista", 15000, "Taller grupal",
-                        "taller.jpg", taller)));
-
-        List<ServicioResponseDTO> resultado = servicioService.listarServicios("consulta", "consulta");
+        List<ServicioResponseDTO> resultado = servicioService.listarServicios(null, null);
 
         assertEquals(1, resultado.size());
-        assertEquals("CN001", resultado.get(0).getCodigo());
-        assertEquals("Consulta", resultado.get(0).getTipo());
-        assertEquals(1L, resultado.get(0).getTipoId());
+        assertEquals("NUT-01", resultado.get(0).getCodigo());
+        assertEquals("Evaluación", resultado.get(0).getTipo());
     }
 
     @Test
-    void rechazaCodigoDuplicadoAlCrear() {
-        when(servicioRepository.findByCodigoIgnoreCase("CN001"))
-                .thenReturn(Optional.of(new Servicio()));
+    void listarServicios_conFiltroTextoYTipoTodos_debeFiltrarCorrectamente() {
+        Servicio sinTipo = new Servicio(2L, "DEP-02", "Plan Deportivo", "60 min", "Online", "Dr. Luis", 40000, "Desc", "img2.jpg", null);
+        when(servicioRepository.findAll(any(Sort.class))).thenReturn(List.of(servicioBase, sinTipo));
 
-        ServicioRequestDTO dto = new ServicioRequestDTO(
-                "cn001", "Primera Consulta", "50 minutos", "Presencial", "Nutricionista",
-                35000, "Evaluación inicial", "primera-consulta.jpg", 1L);
+        List<ServicioResponseDTO> porNombre = servicioService.listarServicios("deportivo", "todos");
+        assertEquals(1, porNombre.size());
+        assertEquals("DEP-02", porNombre.get(0).getCodigo());
+        assertNull(porNombre.get(0).getTipo());
 
-        RuntimeException excepcion = assertThrows(RuntimeException.class,
-                () -> servicioService.crearServicio(dto));
+        List<ServicioResponseDTO> porCodigo = servicioService.listarServicios("nut-01", "evaluación");
+        assertEquals(1, porCodigo.size());
+        assertEquals("NUT-01", porCodigo.get(0).getCodigo());
 
-        assertTrue(excepcion.getMessage().contains("CN001"));
+        List<ServicioResponseDTO> sinCoincidencia = servicioService.listarServicios("inexistente", "evaluación");
+        assertTrue(sinCoincidencia.isEmpty());
     }
 
     @Test
-    void creaServicioConTipoExistente() {
-        TipoServicio consulta = new TipoServicio(1L, "Consulta", "Consultas");
-        ServicioRequestDTO dto = new ServicioRequestDTO(
-                "cn001", "Primera Consulta", "50 minutos", "Presencial", "Nutricionista",
-                35000, "Evaluación inicial", "primera-consulta.jpg", 1L);
+    void obtenerPorId_cuandoExiste_debeRetornarDTO() {
+        when(servicioRepository.findById(1L)).thenReturn(Optional.of(servicioBase));
 
-        when(servicioRepository.findByCodigoIgnoreCase("CN001")).thenReturn(Optional.empty());
-        when(tipoServicioRepository.findById(1L)).thenReturn(Optional.of(consulta));
-        when(servicioRepository.save(any(Servicio.class))).thenAnswer(invocacion -> {
-            Servicio servicio = invocacion.getArgument(0);
-            servicio.setId(10L);
-            return servicio;
+        ServicioResponseDTO resultado = servicioService.obtenerPorId(1L);
+
+        assertEquals(1L, resultado.getId());
+        assertEquals("Evaluación Nutricional Integral", resultado.getNombre());
+    }
+
+    @Test
+    void obtenerPorId_cuandoNoExiste_debeLanzarExcepcion() {
+        when(servicioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> servicioService.obtenerPorId(99L));
+        assertTrue(ex.getMessage().contains("99"));
+    }
+
+    @Test
+    void crearServicio_cuandoDatosValidos_debeGuardarYRetornarDTO() {
+        ServicioRequestDTO dto = construirRequest("  nut-03 ", 1L);
+
+        when(servicioRepository.findByCodigoIgnoreCase("NUT-03")).thenReturn(Optional.empty());
+        when(tipoServicioRepository.findById(1L)).thenReturn(Optional.of(tipoBase));
+        when(servicioRepository.save(any(Servicio.class))).thenAnswer(inv -> {
+            Servicio s = inv.getArgument(0);
+            s.setId(10L);
+            return s;
         });
 
-        ServicioResponseDTO resultado = servicioService.crearServicio(dto);
+        ServicioResponseDTO creado = servicioService.crearServicio(dto);
 
-        assertEquals(10L, resultado.getId());
-        assertEquals("CN001", resultado.getCodigo());
-        assertEquals("Consulta", resultado.getTipo());
-        assertEquals(1L, resultado.getTipoId());
-        verify(servicioRepository).save(any(Servicio.class));
+        assertEquals(10L, creado.getId());
+        assertEquals("NUT-03", creado.getCodigo());
+        assertEquals(1L, creado.getTipoId());
+    }
+
+    @Test
+    void crearServicio_cuandoCodigoDuplicado_debeLanzarExcepcion() {
+        ServicioRequestDTO dto = construirRequest("NUT-01", 1L);
+        when(servicioRepository.findByCodigoIgnoreCase("NUT-01")).thenReturn(Optional.of(servicioBase));
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> servicioService.crearServicio(dto));
+        assertTrue(ex.getMessage().contains("Ya existe un servicio"));
+        verify(servicioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearServicio_cuandoTipoNoExiste_debeLanzarExcepcion() {
+        ServicioRequestDTO dto = construirRequest("NUT-09", 99L);
+        when(servicioRepository.findByCodigoIgnoreCase("NUT-09")).thenReturn(Optional.empty());
+        when(tipoServicioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> servicioService.crearServicio(dto));
+        assertTrue(ex.getMessage().contains("Tipo de servicio no encontrado"));
+    }
+
+    @Test
+    void actualizarServicio_cuandoMismoCodigoMismoId_debeActualizar() {
+        ServicioRequestDTO dto = construirRequest("NUT-01", 1L);
+
+        when(servicioRepository.findById(1L)).thenReturn(Optional.of(servicioBase));
+        when(servicioRepository.findByCodigoIgnoreCase("NUT-01")).thenReturn(Optional.of(servicioBase));
+        when(tipoServicioRepository.findById(1L)).thenReturn(Optional.of(tipoBase));
+        when(servicioRepository.save(any(Servicio.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ServicioResponseDTO actualizado = servicioService.actualizarServicio(1L, dto);
+
+        assertEquals("NUT-01", actualizado.getCodigo());
+        assertEquals("Consulta Nueva", actualizado.getNombre());
+    }
+
+    @Test
+    void actualizarServicio_cuandoCodigoPerteneceAOtroId_debeLanzarExcepcion() {
+        Servicio otroServicio = new Servicio(2L, "NUT-02", "Otro", "30 min", "Online", "Dr", 20000, "D", "i.jpg", tipoBase);
+        ServicioRequestDTO dto = construirRequest("NUT-02", 1L);
+
+        when(servicioRepository.findById(1L)).thenReturn(Optional.of(servicioBase));
+        when(servicioRepository.findByCodigoIgnoreCase("NUT-02")).thenReturn(Optional.of(otroServicio));
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> servicioService.actualizarServicio(1L, dto));
+        assertTrue(ex.getMessage().contains("Ya existe un servicio"));
+        verify(servicioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarServicio_cuandoExiste_debeEliminar() {
+        when(servicioRepository.findById(1L)).thenReturn(Optional.of(servicioBase));
+
+        servicioService.eliminarServicio(1L);
+
+        verify(servicioRepository).delete(servicioBase);
+    }
+
+    @Test
+    void eliminarServicio_cuandoNoExiste_debeLanzarExcepcion() {
+        when(servicioRepository.findById(50L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> servicioService.eliminarServicio(50L));
+        verify(servicioRepository, never()).delete(any());
+    }
+
+    private ServicioRequestDTO construirRequest(String codigo, Long tipoId) {
+        ServicioRequestDTO dto = new ServicioRequestDTO();
+        dto.setCodigo(codigo);
+        dto.setNombre("  Consulta Nueva  ");
+        dto.setDuracion(" 45 min ");
+        dto.setModalidad(" Online ");
+        dto.setProfesional(" Dra. Camila Soto ");
+        dto.setPrecio(30000);
+        dto.setDescripcion(" Descripción ");
+        dto.setImagen(" img.jpg ");
+        dto.setTipoId(tipoId);
+        return dto;
     }
 }
